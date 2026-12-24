@@ -171,16 +171,19 @@ cargo build --release --target x86_64-pc-windows-msvc
 
 **已验证：**
 
-- GitHub Actions（`windows-2022`）构建通过：WDK 产出 `ThinkpadFnCtrl.sys`（未签名，PE32+ native），Rust 产出 `ThinkpadFnCtrlTray.exe`；artifact 与 Release 可用（运行记录见仓库 Actions 页面）。
-- `cargo test`：7 项单元测试通过（IOCTL 数值与头文件一致、`FNC_STATUS`/`NOTIFYICONDATAW`/`WNDCLASSEXW`/`MSG`/`ICONINFO` 结构尺寸、状态解析校验、提示文本与状态行、图标缓冲生成、宽字符串转换）。
+- GitHub Actions（`windows-2022`，运行 `51600528026`，提交 `0fea352`）构建通过：
+  - MSBuild+WDK 产出 `ThinkpadFnCtrl.sys`：24,064 字节，PE32+（machine `0x8664`），subsystem Native，**无签名证书表**（`SignMode=Off`），导入表仅 `HIDPARSE.SYS`（`HidP_GetCaps`）与 `ntoskrnl.exe`；
+  - Rust MSVC 产出 `ThinkpadFnCtrlTray.exe`：221,184 字节，PE32+ GUI，静态 CRT（导入表只有 `KERNEL32/USER32/SHELL32/GDI32/ntdll` 等系统 DLL）；artifact `ThinkpadFnCtrl` 与 `ThinkpadFnCtrl-zip` 均可下载。
+  - 修复记录（均由 CI 日志暴露并已修正）：`hidpi.h` 需要先包含 `hidusage.h`；vcxproj 需 `DriverTargetPlatform=Windows Driver` 才会加载 WDK `km` 头文件路径；`FncInterfaceNotification` 中 `SymbolicLinkName` 是 `PUNICODE_STRING` 需用 `->`；共享头补充 `PFNC_STATUS`。
+- `cargo test`：7 项单元测试在 CI 与本机均通过（IOCTL 数值与头文件一致、`FNC_STATUS`/`NOTIFYICONDATAW`/`WNDCLASSEXW`/`MSG`/`ICONINFO` 结构尺寸、状态解析校验、提示文本与状态行、图标缓冲生成、宽字符串转换）。
 - 本机 Windows Server 2022 Datacenter（用于开发验证的虚拟机，非 X12 硬件）：
   - 托盘程序启动成功，任务栏出现灰色 `F` 键帽图标（见 `shots/tray1.png`、`shots/tray1_zoom.png`）；
   - 模拟鼠标右键点击图标，弹出菜单：`互换 Fn 与 Ctrl`（因驱动未安装而灰显）、`驱动未运行（请先安装驱动）`、`退出`（见 `shots/menu1.png`）；
   - 点击“退出”后进程退出干净；
   - CLI `--status` 在驱动未安装时返回退出码 2 并输出可读错误；`--version` 返回 0；
-  - 进程内存（本地 GCC/MinGW 调试构建的 release 版，无驱动连接时）：私有内存约 2.1 MB，工作集约 8.8 MB；空闲 CPU 占用 0%；最终 MSVC 构建的数值会更新到本节末尾。
-  - `install.ps1` / `uninstall.ps1` 已通过 PowerShell 语法解析；在本机未签名驱动场景下验证了“启动失败给出签名提示”的分支（不会误报成功）。
-- 代码审查点：驱动所有阻塞调用（`Zw*`、`HidP_GetCaps`、`IoGetDeviceInterfaces`、注册表）均在 PASSIVE_LEVEL，使用 `KMUTEX` 而非 `FAST_MUTEX` 串行化；缓冲区使用非分页池；卸载时先反注册通知、再停止并等待工作线程退出；托盘不持有句柄跨请求，驱动重启后自动恢复。
+  - 进程内存（本地 MinGW/GCC release 构建，无驱动连接时）：私有内存约 2.1 MB，工作集约 8.8 MB；空闲 CPU 占用约 0%。CI 的 MSVC 构建体积为 221 KB（静态 CRT），未单独记录其运行时内存；
+  - `install.ps1` / `uninstall.ps1` 已通过 PowerShell 5.1 语法解析。本机尝试实际执行 `install.ps1` 时，脚本完成了驱动/托盘文件复制，但在调用 `sc.exe` 注册服务一步被当前测试环境的程序黑名单拦截，因此**服务注册与启动分支未在本机实际执行**；测试产生的文件已手动清理（`System32\drivers\ThinkpadFnCtrl.sys` 与 `%ProgramFiles%\ThinkpadFnCtrl` 均已删除，未留下服务或 Run 项）。脚本中 `sc.exe` 命令行按标准语法编写，首次真机安装时请留意该步骤输出。
+- 代码审查点：驱动所有阻塞调用（`Zw*`、`HidP_GetCaps`、`IoGetDeviceInterfaces`、注册表）均在 PASSIVE_LEVEL，使用 `KMUTEX` 串行化；缓冲区使用非分页池；卸载时先反注册通知、再停止并等待工作线程退出；托盘不持有句柄跨请求，驱动重启后自动恢复。另已修正 `FncBuildObjectPath` 对 `\\?\` / `\??\` 前缀的规范化（原实现会拼出重复前缀）。
 
 **尚未验证（需要你的 X12 20UV 真机）：**
 

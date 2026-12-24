@@ -26,16 +26,6 @@ jobs:
         shell: cmd
         run: msbuild driver\ThinkpadFnCtrl.vcxproj /t:Build /p:Configuration=Release /p:Platform=x64 /m /v:m
 
-      - name: Inspect WDK layout (diagnostic)
-        if: failure()
-        shell: pwsh
-        run: |
-          Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\Include" -ErrorAction SilentlyContinue | Select-Object Name
-          Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\Include\*\km\ntddk.h" -ErrorAction SilentlyContinue | Select-Object FullName
-          Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\Lib\*\km\x64\hidparse.lib" -ErrorAction SilentlyContinue | Select-Object FullName
-          Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\build" -ErrorAction SilentlyContinue | Select-Object Name
-          Get-ChildItem "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\MSBuild\Microsoft\VC\v170\Platforms\x64\PlatformToolsets" -ErrorAction SilentlyContinue | Select-Object Name
-
       - name: Setup Rust (stable, MSVC)
         uses: dtolnay/rust-toolchain@stable
         with:

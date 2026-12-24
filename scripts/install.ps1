@@ -81,7 +81,7 @@ foreach ($extra in @('README.md', 'SIGNING.md', 'uninstall.ps1')) {
 
 Write-Host '==> 注册内核服务'
 $service = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
-$binPath = "System32\drivers\$ServiceName.sys"
+$binPath = $DriverPath
 if ($service) {
     & sc.exe config $ServiceName type= kernel start= auto binPath= $binPath DisplayName= 'ThinkPad X12 Fn/Ctrl Swap Driver' | Out-Null
 } else {
