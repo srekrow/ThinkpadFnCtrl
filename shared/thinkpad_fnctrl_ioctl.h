@@ -49,6 +49,7 @@ typedef struct _FNC_STATUS {
     unsigned int LastStatus;      /* NTSTATUS (as raw bits) of the last apply attempt */
     unsigned int Flags;           /* reserved, 0 */
 } FNC_STATUS;
+typedef FNC_STATUS *PFNC_STATUS;
 
 /*
  * ThinkPad X12 Detachable Gen 1 (20UV) keyboard, USB\VID_17EF&PID_60FE.

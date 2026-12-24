@@ -460,17 +460,17 @@ static VOID FncApplyStateLocked(VOID)
     }
 }
 
-static VOID FncFillStatus(PFNC_STATUS out)
+static VOID FncFillStatus(PFNC_STATUS statusOut)
 {
-    RtlZeroMemory(out, sizeof(*out));
-    out->Size = sizeof(FNC_STATUS);
-    out->Version = FNC_STATUS_VERSION;
-    out->SwapEnabled = g_SwapEnabled;
-    out->KeyboardPresent = g_KeyboardPresent;
-    out->AppliedOk = g_AppliedOk;
-    out->AppliedState = g_AppliedState;
-    out->LastStatus = (ULONG)g_LastStatus;
-    out->Flags = 0;
+    RtlZeroMemory(statusOut, sizeof(*statusOut));
+    statusOut->Size = sizeof(FNC_STATUS);
+    statusOut->Version = FNC_STATUS_VERSION;
+    statusOut->SwapEnabled = g_SwapEnabled;
+    statusOut->KeyboardPresent = g_KeyboardPresent;
+    statusOut->AppliedOk = g_AppliedOk;
+    statusOut->AppliedState = g_AppliedState;
+    statusOut->LastStatus = (ULONG)g_LastStatus;
+    statusOut->Flags = 0;
 }
 
 /* ------------------------------------------------------------------------- */
@@ -529,15 +529,16 @@ static NTSTATUS FncInterfaceNotification(PVOID notification, PVOID context)
 
     UNREFERENCED_PARAMETER(context);
 
-    if (change == NULL || change->SymbolicLinkName.Buffer == NULL) {
+    if (change == NULL || change->SymbolicLinkName == NULL ||
+        change->SymbolicLinkName->Buffer == NULL) {
         return STATUS_SUCCESS;
     }
 
     if (IsEqualGUID((LPGUID)&change->Event, (LPGUID)&g_DeviceInterfaceArrivalGuid) ||
         IsEqualGUID((LPGUID)&change->Event, (LPGUID)&g_DeviceInterfaceRemovalGuid)) {
 
-        SIZE_T chars = change->SymbolicLinkName.Length / sizeof(WCHAR);
-        if (FncIsTargetNameN(change->SymbolicLinkName.Buffer, chars)) {
+        SIZE_T chars = change->SymbolicLinkName->Length / sizeof(WCHAR);
+        if (FncIsTargetNameN(change->SymbolicLinkName->Buffer, chars)) {
             KeSetEvent(&g_WorkEvent, IO_NO_INCREMENT, FALSE);
         }
     }
