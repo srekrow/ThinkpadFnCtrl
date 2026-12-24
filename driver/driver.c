@@ -21,6 +21,7 @@
 
 #include <ntddk.h>
 #include <hidclass.h>
+#include <hidusage.h>
 #include <hidpi.h>
 #include <wdmsec.h>
 
@@ -223,24 +224,21 @@ static NTSTATUS FncBuildObjectPath(PCWSTR interfacePath, PWSTR *outPath)
         return STATUS_INSUFFICIENT_RESOURCES;
     }
 
-    if (len >= 4 && interfacePath[0] == L'\\' && interfacePath[1] == L'?' &&
+    /* Normalize \\?\..., \??\... and leading \\... to a single \??\ prefix. */
+    if (len >= 4 && interfacePath[0] == L'\\' && interfacePath[1] == L'\\' &&
         interfacePath[2] == L'?' && interfacePath[3] == L'\\') {
-        /* Already \??\... */
-    } else if (len >= 4 && interfacePath[0] == L'\\' && interfacePath[1] == L'\\' &&
+        skip = 4;
+    } else if (len >= 4 && interfacePath[0] == L'\\' && interfacePath[1] == L'?' &&
                interfacePath[2] == L'?' && interfacePath[3] == L'\\') {
-        /* \\?\... -> \??\... (skip the first backslash). */
-        buffer[0] = L'\\';
-        buffer[1] = L'?';
-        buffer[2] = L'?';
-        buffer[3] = L'\\';
-        skip = 1;
-    } else {
-        buffer[0] = L'\\';
-        buffer[1] = L'?';
-        buffer[2] = L'?';
-        buffer[3] = L'\\';
+        skip = 4;
+    } else if (len >= 2 && interfacePath[0] == L'\\' && interfacePath[1] == L'\\') {
+        skip = 2;
     }
 
+    buffer[0] = L'\\';
+    buffer[1] = L'?';
+    buffer[2] = L'?';
+    buffer[3] = L'\\';
     RtlCopyMemory(buffer + 4, interfacePath + skip, (len - skip + 1) * sizeof(WCHAR));
     *outPath = buffer;
     return STATUS_SUCCESS;
@@ -501,10 +499,10 @@ static VOID FncWorkerThread(PVOID context)
                 goto Exit;
             }
 
-            ExAcquireMutex(&g_Lock);
+            KeWaitForSingleObject(&g_Lock, Executive, KernelMode, FALSE, NULL);
             FncApplyStateLocked();
             done = (g_AppliedOk != 0) || (g_KeyboardPresent == 0 && attempt >= 1);
-            ExReleaseMutex(&g_Lock);
+            KeReleaseMutex(&g_Lock, FALSE);
 
             if (done) {
                 break;
@@ -578,10 +576,10 @@ static NTSTATUS FncDeviceControl(PDEVICE_OBJECT deviceObject, PIRP irp)
             status = STATUS_BUFFER_TOO_SMALL;
             break;
         }
-        ExAcquireMutex(&g_Lock);
+        KeWaitForSingleObject(&g_Lock, Executive, KernelMode, FALSE, NULL);
         FncRefreshPresenceLocked();
         FncFillStatus((PFNC_STATUS)buffer);
-        ExReleaseMutex(&g_Lock);
+        KeReleaseMutex(&g_Lock, FALSE);
         info = sizeof(FNC_STATUS);
         status = STATUS_SUCCESS;
         break;
@@ -603,13 +601,13 @@ static NTSTATUS FncDeviceControl(PDEVICE_OBJECT deviceObject, PIRP irp)
             break;
         }
 
-        ExAcquireMutex(&g_Lock);
+        KeWaitForSingleObject(&g_Lock, Executive, KernelMode, FALSE, NULL);
         g_SwapEnabled = value;
         FncSaveSwapSetting(value);
         FncApplyStateLocked();
         FncFillStatus((PFNC_STATUS)buffer);
         retry = (g_AppliedOk == 0);
-        ExReleaseMutex(&g_Lock);
+        KeReleaseMutex(&g_Lock, FALSE);
 
         if (retry) {
             KeSetEvent(&g_WorkEvent, IO_NO_INCREMENT, FALSE);
@@ -624,11 +622,11 @@ static NTSTATUS FncDeviceControl(PDEVICE_OBJECT deviceObject, PIRP irp)
             status = STATUS_BUFFER_TOO_SMALL;
             break;
         }
-        ExAcquireMutex(&g_Lock);
+        KeWaitForSingleObject(&g_Lock, Executive, KernelMode, FALSE, NULL);
         FncApplyStateLocked();
         FncFillStatus((PFNC_STATUS)buffer);
         retry = (g_AppliedOk == 0);
-        ExReleaseMutex(&g_Lock);
+        KeReleaseMutex(&g_Lock, FALSE);
 
         if (retry) {
             KeSetEvent(&g_WorkEvent, IO_NO_INCREMENT, FALSE);
