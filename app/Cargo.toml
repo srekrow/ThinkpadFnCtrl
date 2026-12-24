@@ -1,0 +1,24 @@
+[package]
+name = "thinkpad-fnctrl-tray"
+version = "0.1.0"
+edition = "2021"
+description = "Tray toggler for the ThinkPad X12 Detachable Fn/Ctrl swap kernel driver"
+license = "MIT"
+publish = false
+
+[lib]
+name = "thinkpad_fnctrl_tray"
+path = "src/lib.rs"
+
+[[bin]]
+name = "ThinkpadFnCtrlTray"
+path = "src/main.rs"
+
+[dependencies]
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
