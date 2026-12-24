@@ -9,7 +9,6 @@
   <PropertyGroup Label="Globals">
     <ProjectGuid>{7C3E6B54-9D2A-4D6B-8F1B-2E5C4A9D7F10}</ProjectGuid>
     <RootNamespace>ThinkpadFnCtrl</RootNamespace>
-    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
   <PropertyGroup Label="Configuration">
